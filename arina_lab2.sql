@@ -103,12 +103,13 @@ WHERE EXTRACT(ISODOW FROM start_time) IN (6, 7);
  
 -- ЗАДАНИЕ 6
 -- Удаление раундов с некорректными координатами
- 
 DELETE FROM rounds_with_disconnects
-WHERE start_x IS NULL
-   OR start_y IS NULL
-   OR start_x NOT BETWEEN -180 AND 180
-   OR start_y NOT BETWEEN -90 AND 90;
+WHERE ABS(start_x) >= 100
+   OR ABS(start_y) >= 100
+   OR start_x IS NULL
+   OR start_y IS NULL;
+ 
+SELECT * FROM rounds_with_disconnects;
  
 -- ЗАДАНИЕ 7
 -- Общее количество страйков в победивших командах для каждого раунда
