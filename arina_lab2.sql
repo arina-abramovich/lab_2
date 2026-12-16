@@ -1,3 +1,14 @@
+ALTER TABLE rounds
+ALTER COLUMN start_x TYPE TEXT USING start_x::TEXT;
+ 
+ALTER TABLE rounds
+ALTER COLUMN start_y TYPE TEXT USING start_y::TEXT;
+
+SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_name = 'rounds'
+AND column_name IN ('start_x', 'start_y');
+
 -- =========================================
 -- ПРАКТИЧЕСКАЯ РАБОТА №2, ВАРИАНТ 36
 -- =========================================
@@ -104,10 +115,11 @@ WHERE EXTRACT(ISODOW FROM start_time) IN (6, 7);
 -- ЗАДАНИЕ 6
 -- Удаление раундов с некорректными координатами
 DELETE FROM rounds_with_disconnects
-WHERE ABS(start_x) >= 100
-   OR ABS(start_y) >= 100
-   OR start_x IS NULL
-   OR start_y IS NULL;
+WHERE start_x !~ '^[0-9]{2}\.[0-9]{2}$'
+   OR start_y !~ '^[0-9]{2}\.[0-9]{2}$';
+ 
+SELECT * FROM rounds_with_disconnects;
+ 
  
 SELECT * FROM rounds_with_disconnects;
  
