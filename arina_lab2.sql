@@ -1,40 +1,38 @@
--- ЗАДАНИЕ 1
--- Выбрать раунды длительностью больше 30 минут,
--- в которых были отключения пользователей.
+-- =========================================
+-- ПРАКТИЧЕСКАЯ РАБОТА №2, ВАРИАНТ 36
+-- =========================================
  
-SELECT
-    r.round_id,
-    r.location,
-    r.start_time,
-    r.duration_minutes,
-    rr.user_id,
-    rr.disconnected
+-- ЗАДАНИЕ 1
+-- Раунды продолжительностью больше 30 минут,
+-- в которых были отключения пользователей
+ 
+SELECT r.*
 FROM rounds r
-JOIN rounds_results rr
-    ON r.round_id = rr.round_id
 WHERE r.duration_minutes > 30
-  AND rr.disconnected = TRUE;
+AND EXISTS (
+    SELECT 1
+    FROM rounds_results rr
+    WHERE rr.round_id = r.round_id
+    AND rr.disconnected = TRUE
+);
  
 -- ЗАДАНИЕ 2
--- Выбрать раунды, в которых не было победивших команд.
+-- Раунды, в которых не было победивших команд
  
-SELECT
-    r.*
+SELECT r.*
 FROM rounds r
 WHERE NOT EXISTS (
     SELECT 1
     FROM rounds_results rr
     WHERE rr.round_id = r.round_id
-      AND rr.team_won = TRUE
+    AND rr.team_won = TRUE
 );
  
 -- ЗАДАНИЕ 3
--- Создать таблицу с данными первого запроса
--- с указанием итогов раундов.
+-- Создание таблицы с данными первого запроса и итогами раундов
  
-DROP TABLE IF EXISTS rounds_query1_results;
+DROP TABLE IF EXISTS rounds_with_disconnects;
  
-CREATE TABLE rounds_query1_results AS
 SELECT
     r.round_id,
     r.location,
@@ -51,33 +49,22 @@ SELECT
     rr.time_in_round,
     rr.team_won,
     rr.disconnected
+INTO rounds_with_disconnects
 FROM rounds r
 JOIN rounds_results rr
     ON r.round_id = rr.round_id
 WHERE r.duration_minutes > 30
-  AND rr.disconnected = TRUE;
+AND EXISTS (
+    SELECT 1
+    FROM rounds_results rr2
+    WHERE rr2.round_id = r.round_id
+    AND rr2.disconnected = TRUE
+);
  
 -- ЗАДАНИЕ 4
--- Добавить в таблицу все раунды,
--- завершившиеся с 22:00 до 23:30.
+-- Добавление раундов, завершившихся с 22:00 до 23:30
  
-INSERT INTO rounds_query1_results (
-    round_id,
-    location,
-    start_time,
-    duration_minutes,
-    start_x,
-    start_y,
-    team_count,
-    character_id,
-    user_id,
-    experience_points,
-    team_rating,
-    strikes,
-    time_in_round,
-    team_won,
-    disconnected
-)
+INSERT INTO rounds_with_disconnects
 SELECT
     r.round_id,
     r.location,
@@ -95,38 +82,36 @@ SELECT
     rr.team_won,
     rr.disconnected
 FROM rounds r
-JOIN rounds_results rr
+LEFT JOIN rounds_results rr
     ON r.round_id = rr.round_id
-WHERE
-    (r.start_time + r.duration_minutes * INTERVAL '1 minute')::time
-    BETWEEN TIME '22:00' AND TIME '23:30'
-    AND NOT EXISTS (
-        SELECT 1
-        FROM rounds_query1_results q
-        WHERE q.round_id = r.round_id
-          AND q.character_id = rr.character_id
-          AND q.user_id = rr.user_id
-    );
+WHERE (r.start_time + r.duration_minutes * INTERVAL '1 minute')::TIME
+    BETWEEN TIME '22:00:00' AND TIME '23:30:00'
+AND NOT EXISTS (
+    SELECT 1
+    FROM rounds_with_disconnects t
+    WHERE t.round_id = r.round_id
+    AND t.character_id IS NOT DISTINCT FROM rr.character_id
+    AND t.user_id IS NOT DISTINCT FROM rr.user_id
+);
  
 -- ЗАДАНИЕ 5
--- Всем раундам, проводившимся в выходные,
--- изменить локацию на «базовую».
+-- Изменение локации раундов, проводившихся в выходные
  
-UPDATE rounds_query1_results
-SET location = 'базовая'
+UPDATE rounds
+SET location = 'базовую'
 WHERE EXTRACT(ISODOW FROM start_time) IN (6, 7);
  
 -- ЗАДАНИЕ 6
--- Удалить из созданной таблицы раунды
--- с некорректными координатами начала игры.
+-- Удаление раундов с некорректными координатами
  
-DELETE FROM rounds_query1_results
-WHERE start_x = 9999
-   OR start_y = 9999;
+DELETE FROM rounds_with_disconnects
+WHERE start_x IS NULL
+   OR start_y IS NULL
+   OR start_x NOT BETWEEN -180 AND 180
+   OR start_y NOT BETWEEN -90 AND 90;
  
 -- ЗАДАНИЕ 7
--- Посчитать общее количество страйков
--- в победивших командах для каждого раунда.
+-- Общее количество страйков в победивших командах для каждого раунда
  
 SELECT
     r.round_id,
@@ -137,3 +122,17 @@ LEFT JOIN rounds_results rr
     AND rr.team_won = TRUE
 GROUP BY r.round_id
 ORDER BY r.round_id;
+ 
+-- ПРОВЕРКА ТАБЛИЦЫ РАУНДОВ
+ 
+SELECT * FROM rounds;
+ 
+-- ПРОВЕРКА ИТОГОВ РАУНДОВ
+ 
+SELECT * FROM rounds_results;
+ 
+-- ПРОВЕРКА СОЗДАННОЙ ТАБЛИЦЫ
+ 
+SELECT * FROM rounds_with_disconnects;
+ 
+--
